@@ -63,17 +63,21 @@ jobs:
       - name: Ensure gradlew is executable
         run: chmod +x src-tauri/gen/android/gradlew
       - name: Configure Android release signing (optional secrets)
-        if: ${{ secrets.ANDROID_KEYSTORE_B64 != '' }}
         env:
           ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          echo "$ANDROID_KEYSTORE_B64" | base64 -d > src-tauri/gen/android/myjournal-release.jks
-          printf 'storeFile=../myjournal-release.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
-            "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_ALIAS" "$ANDROID_KEY_PASSWORD" \
-            > src-tauri/gen/android/keystore.properties
+          if [ -n "$ANDROID_KEYSTORE_B64" ]; then
+            echo "$ANDROID_KEYSTORE_B64" | base64 -d > src-tauri/gen/android/myjournal-release.jks
+            printf 'storeFile=../myjournal-release.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+              "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_ALIAS" "$ANDROID_KEY_PASSWORD" \
+              > src-tauri/gen/android/keystore.properties
+            echo "Android release signing configured."
+          else
+            echo "::warning::ANDROID_KEYSTORE_B64 is empty — skipping signing config."
+          fi
       - run: npm ci
       - run: npm run sync-web
       - run: npx tauri android build --apk --target aarch64 --target armv7
