@@ -1,0 +1,28 @@
+# Dependencies & local build artifacts
+node_modules/
+releases/
+dist-artifacts/
+app-web/
+
+# Rust / Tauri
+src-tauri/target/
+
+# Android signing secrets (NEVER commit!)
+*.jks
+*.keystore
+src-tauri/gen/android/keystore.properties
+src-tauri/gen/android/myjournal-release.jks
+
+# Android Gradle caches & build outputs
+src-tauri/gen/android/.gradle/
+src-tauri/gen/android/build/
+src-tauri/gen/android/app/build/
+src-tauri/gen/android/buildSrc/build/
+src-tauri/gen/android/buildSrc/.gradle/
+src-tauri/gen/android/local.properties
+src-tauri/gen/android/app/src/main/jniLibs/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log

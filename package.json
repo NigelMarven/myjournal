@@ -1,0 +1,16 @@
+{
+  "name": "myjournal-app",
+  "private": true,
+  "version": "1.1.2",
+  "description": "MyJournal — нативное приложение для Windows и Android на базе Tauri v2",
+  "scripts": {
+    "sync-web": "node scripts/sync-web.mjs",
+    "tauri": "tauri",
+    "dev": "npm run sync-web && tauri dev",
+    "build:win": "npm run sync-web && tauri build --no-bundle",
+    "build:android": "npm run sync-web && tauri android build --apk"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.5.0"
+  }
+}
