@@ -1,1 +1,1 @@
-# myjournal-
+# myjournal
