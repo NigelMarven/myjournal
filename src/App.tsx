@@ -1,8 +1,9 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { BarChart3, BookOpen, CheckSquare, Flame, Settings, Target } from 'lucide-react';
+import { BarChart3, BookOpen, CheckSquare, Flame, Search, Settings, Target } from 'lucide-react';
 import { StoreProvider, useStore } from './lib/store';
 import type { TabId } from './lib/types';
 import { INBOX_SECTION_ID, computeFocusStats, formatClock, pad2 } from './lib/utils';
+import { useHorizontalSwipe, useIsMobile } from './lib/mobile';
 import { HoloStage } from './components/HoloStage';
 import { CommandPalette } from './components/CommandPalette';
 import { SettingsModal } from './components/SettingsModal';
@@ -81,6 +82,7 @@ const AppShell: React.FC = () => {
   const [slider, setSlider] = useState({ left: 0, width: 0 });
   const [scanKey, setScanKey] = useState(0);
   const [clockText, setClockText] = useState('');
+  const isCompactNav = useIsMobile(767);
 
   // Live HH:MM clock in header + ticking mini focus indicator
   useEffect(() => {
@@ -168,6 +170,14 @@ const AppShell: React.FC = () => {
     switchTab(next);
   };
 
+  const tabIndex = TABS.findIndex((t) => t.id === tab);
+  const { dragOffset: tabSwipeOffset, handlers: tabSwipeHandlers } = useHorizontalSwipe({
+    enabled: isCompactNav && !cmdOpen && !settingsOpen && !focusOverlayOpen && !eveningModalDate && !weeklyReviewOpen,
+    onSwipeLeft: tabIndex < TABS.length - 1 ? () => switchTab(TABS[tabIndex + 1].id) : undefined,
+    onSwipeRight: tabIndex > 0 ? () => switchTab(TABS[tabIndex - 1].id) : undefined,
+    threshold: 58,
+  });
+
   // Global Division 2 keyboard controls (Q/E, 1-5, Ctrl+K / K, F)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -209,122 +219,25 @@ const AppShell: React.FC = () => {
   return (
     <div className="shd-root" data-theme={resolvedTheme}>
       <HoloStage theme={resolvedTheme} tiltEnabled={data.settings.tilt3d}>
-        {/* TOP HORIZONTAL NAVIGATION BAR */}
-        <header className="z-mid shrink-0 pb-2.5">
-          <div className="flex items-end justify-between relative" style={{ borderBottom: '1px solid var(--hair)' }}>
-            {scanKey > 0 && <div key={scanKey} className="scan-beam fire" />}
-
-            {/* Brand & Clock (Desktop) */}
-            <div className="hidden md:flex pb-2 items-baseline gap-3">
-              <span className="text-[14px] font-semibold tracking-[0.2em]">MYJOURNAL</span>
-              <span className="tnum text-[11px]" style={{ color: 'var(--fg-3)' }}>
-                {clockText}
-              </span>
-            </div>
-
-            {/* Q ... Sliding Orange Tabs ... E */}
-            <div className="flex items-stretch flex-1 md:flex-initial justify-center">
-              <button
-                type="button"
-                onClick={() => stepTab(-1)}
-                className="hidden md:block px-3 text-sm font-semibold cursor-pointer self-center"
-                style={{ color: 'var(--orange)' }}
-                title="Предыдущая вкладка (Q)"
-              >
-                Q
-              </button>
-
-              <div ref={tabBarRef} className="tab-bar flex-1 md:flex-initial">
-                <div
-                  className="tab-slider"
-                  style={{
-                    width: slider.width,
-                    transform: `translateX(${slider.left}px)`,
-                  }}
-                />
-                {TABS.map(({ id, label, icon: Icon }) => {
-                  const active = tab === id;
-                  const showPip = (id === 'today' && !!eveningPromptDate) || (id === 'tasks' && inboxCount > 0);
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      data-tab={id}
-                      onClick={() => switchTab(id)}
-                      className={`shd-tab ${active ? 'active' : ''}`}
-                    >
-                      <Icon size={15} strokeWidth={1.8} />
-                      <span className="text-[11px] sm:text-[12.5px]">{label}</span>
-                      {showPip && <span className="pip" />}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => stepTab(1)}
-                className="hidden md:block px-3 text-sm font-semibold cursor-pointer self-center"
-                style={{ color: 'var(--orange)' }}
-                title="Следующая вкладка (E)"
-              >
-                E
-              </button>
-            </div>
-
-            {/* Compact Settings Trigger (No longer wastes a main tab!) */}
-            <div className="pb-1.5 pl-2 flex items-center gap-1.5">
-              {activeFocus && (
-                <button
-                  type="button"
-                  onClick={() => setFocusOverlayOpen(true)}
-                  className="px-2.5 py-1 tnum text-[11px] font-bold cursor-pointer animate-pulse"
-                  style={{ background: 'var(--orange-grad)', color: 'var(--orange-fg)' }}
-                  title="Вернуться в идущую фокус-сессию"
-                >
-                  ● {formatClock(activeFocusRemain)}
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  sfx('nav');
-                  setSettingsOpen(true);
-                }}
-                aria-label="Настройки и синхронизация"
-                title="Настройки, тема, E2EE синхронизация и бэкапы"
-                className="p-2 cursor-pointer hover:bg-[var(--row-hover)] transition"
-                style={{ color: 'var(--fg-2)' }}
-              >
-                <Settings size={17} />
-              </button>
-            </div>
-          </div>
-        </header>
-
-        {/* ACTIVE SCREEN */}
-        <main className="z-base flex-1 min-h-0 overflow-y-auto shd-scroll py-1.5" style={{ overflowX: 'visible' }}>
-          {tab === 'today' && <TodayScreen />}
-          {tab === 'tasks' && <TasksScreen />}
-          {tab === 'focus' && <FocusScreen />}
-          {tab === 'journal' && <JournalScreen />}
-          {tab === 'analytics' && <AnalyticsScreen />}
-        </main>
-
-        {/* FOOTER TELEMETRY & KEYBINDS */}
-        <footer className="z-mid shrink-0 pt-2">
-          <div
-            className="flex flex-wrap items-center justify-between gap-3 pt-2 text-[11.5px]"
-            style={{ borderTop: '1px solid var(--hair)' }}
-          >
-            <div className="flex items-center gap-2.5 tnum" style={{ color: 'var(--fg-2)' }}>
-              <button
-                type="button"
-                onClick={() => setSettingsOpen(true)}
-                className="flex items-center gap-1.5 cursor-pointer hover:text-[var(--fg)]"
-              >
+        {/* TOP NAVIGATION BAR (Desktop: Q/E Division tabs · Mobile: Compact HUD header) */}
+        <header className="z-mid shrink-0 md:pb-2.5">
+          {isCompactNav ? (
+            <div
+              className="flex items-center justify-between px-3 py-2 relative"
+              style={{
+                background: 'var(--bg-solid)',
+                borderBottom: '1px solid var(--hair)',
+                paddingTop: 'max(8px, var(--native-inset-top, env(safe-area-inset-top, 0px)))',
+              }}
+            >
+              {scanKey > 0 && <div key={scanKey} className="scan-beam fire" />}
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="text-[15px] font-semibold tracking-wide truncate">
+                  {TABS[tabIndex]?.label || 'MyJournal'}
+                </span>
                 <span
-                  className="w-1.5 h-1.5 rounded-full"
+                  className="w-1.5 h-1.5 rounded-full shrink-0"
+                  title={sync.on ? 'E2EE Синхронизация' : 'Локально'}
                   style={{
                     background:
                       sync.on && sync.status !== 'error' && sync.status !== 'auth'
@@ -334,48 +247,249 @@ const AppShell: React.FC = () => {
                           : 'var(--fg-3)',
                   }}
                 />
-                <span>
-                  {sync.on
-                    ? sync.status === 'busy'
-                      ? 'Синхронизация…'
-                      : sync.realtime
-                        ? 'E2EE Realtime'
-                        : 'E2EE Sync'
-                    : 'Локально'}
-                </span>
-              </button>
-              <span style={{ color: 'var(--fg-3)' }}>·</span>
-              <span>
-                Фокус: {Math.round(focusStats.todayMin)} / {focusStats.goal}м ({focusStats.streak}д)
-              </span>
-            </div>
+              </div>
 
-            <div className="hidden sm:flex items-center gap-5">
-              <button type="button" onClick={() => setCmdOpen(true)} className="cursor-pointer hover:opacity-80">
-                <span className="font-semibold mr-1.5" style={{ color: 'var(--orange)' }}>
-                  K
-                </span>
-                Поиск / Добавить
-              </button>
-              <button
-                type="button"
-                onClick={() => (activeFocus ? setFocusOverlayOpen(true) : switchTab('focus'))}
-                className="cursor-pointer hover:opacity-80"
-              >
-                <span className="font-semibold mr-1.5" style={{ color: 'var(--orange)' }}>
-                  F
-                </span>
-                Фокус
-              </button>
-              <button type="button" onClick={() => stepTab(1)} className="cursor-pointer hover:opacity-80">
-                <span className="font-semibold mr-1.5" style={{ color: 'var(--orange)' }}>
-                  Q / E
-                </span>
-                Вкладки
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {activeFocus && (
+                  <button
+                    type="button"
+                    onClick={() => setFocusOverlayOpen(true)}
+                    className="px-2.5 py-1 tnum text-[11.5px] font-bold cursor-pointer animate-pulse"
+                    style={{ background: 'var(--orange-grad)', color: 'var(--orange-fg)' }}
+                  >
+                    ● {formatClock(activeFocusRemain)}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx('nav');
+                    setCmdOpen(true);
+                  }}
+                  aria-label="Поиск и быстрые команды"
+                  className="p-2 cursor-pointer"
+                  style={{ color: 'var(--fg-2)' }}
+                >
+                  <Search size={18} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx('nav');
+                    setSettingsOpen(true);
+                  }}
+                  aria-label="Настройки"
+                  className="p-2 cursor-pointer"
+                  style={{ color: 'var(--fg-2)' }}
+                >
+                  <Settings size={18} />
+                </button>
+              </div>
             </div>
-          </div>
-        </footer>
+          ) : (
+            <div className="flex items-end justify-between relative" style={{ borderBottom: '1px solid var(--hair)' }}>
+              {scanKey > 0 && <div key={scanKey} className="scan-beam fire" />}
+
+              {/* Brand & Clock (Desktop) */}
+              <div className="hidden md:flex pb-2 items-baseline gap-3">
+                <span className="text-[14px] font-semibold tracking-[0.2em]">MYJOURNAL</span>
+                <span className="tnum text-[11px]" style={{ color: 'var(--fg-3)' }}>
+                  {clockText}
+                </span>
+              </div>
+
+              {/* Q ... Sliding Orange Tabs ... E */}
+              <div className="flex items-stretch flex-1 md:flex-initial justify-center">
+                <button
+                  type="button"
+                  onClick={() => stepTab(-1)}
+                  className="hidden md:block px-3 text-sm font-semibold cursor-pointer self-center"
+                  style={{ color: 'var(--orange)' }}
+                  title="Предыдущая вкладка (Q)"
+                >
+                  Q
+                </button>
+
+                <div ref={tabBarRef} className="tab-bar flex-1 md:flex-initial">
+                  <div
+                    className="tab-slider"
+                    style={{
+                      width: slider.width,
+                      transform: `translateX(${slider.left}px)`,
+                    }}
+                  />
+                  {TABS.map(({ id, label, icon: Icon }) => {
+                    const active = tab === id;
+                    const showPip = (id === 'today' && !!eveningPromptDate) || (id === 'tasks' && inboxCount > 0);
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        data-tab={id}
+                        onClick={() => switchTab(id)}
+                        className={`shd-tab ${active ? 'active' : ''}`}
+                      >
+                        <Icon size={15} strokeWidth={1.8} />
+                        <span className="text-[11px] sm:text-[12.5px]">{label}</span>
+                        {showPip && <span className="pip" />}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => stepTab(1)}
+                  className="hidden md:block px-3 text-sm font-semibold cursor-pointer self-center"
+                  style={{ color: 'var(--orange)' }}
+                  title="Следующая вкладка (E)"
+                >
+                  E
+                </button>
+              </div>
+
+              {/* Compact Settings Trigger */}
+              <div className="pb-1.5 pl-2 flex items-center gap-1.5">
+                {activeFocus && (
+                  <button
+                    type="button"
+                    onClick={() => setFocusOverlayOpen(true)}
+                    className="px-2.5 py-1 tnum text-[11px] font-bold cursor-pointer animate-pulse"
+                    style={{ background: 'var(--orange-grad)', color: 'var(--orange-fg)' }}
+                    title="Вернуться в идущую фокус-сессию"
+                  >
+                    ● {formatClock(activeFocusRemain)}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx('nav');
+                    setSettingsOpen(true);
+                  }}
+                  aria-label="Настройки и синхронизация"
+                  title="Настройки, тема, E2EE синхронизация и бэкапы"
+                  className="p-2 cursor-pointer hover:bg-[var(--row-hover)] transition"
+                  style={{ color: 'var(--fg-2)' }}
+                >
+                  <Settings size={17} />
+                </button>
+              </div>
+            </div>
+          )}
+        </header>
+
+        {/* ACTIVE SCREEN (Unified single scroll on mobile + horizontal tab swipe!) */}
+        <main
+          className="z-base flex-1 min-h-0 overflow-y-auto shd-scroll px-2.5 py-2.5 md:px-0 md:py-1.5"
+          style={{
+            overflowX: isCompactNav ? 'hidden' : 'visible',
+            transform: tabSwipeOffset ? `translateX(${tabSwipeOffset}px)` : undefined,
+            transition: tabSwipeOffset ? 'none' : 'transform 220ms cubic-bezier(.16, 1, .3, 1)',
+          }}
+          {...tabSwipeHandlers}
+        >
+          {tab === 'today' && <TodayScreen />}
+          {tab === 'tasks' && <TasksScreen />}
+          {tab === 'focus' && <FocusScreen />}
+          {tab === 'journal' && <JournalScreen />}
+          {tab === 'analytics' && <AnalyticsScreen />}
+        </main>
+
+        {/* BOTTOM NAVIGATION: Mobile Thumb Dock vs Desktop Telemetry Footer */}
+        {isCompactNav ? (
+          <nav className="mobile-dock shrink-0" aria-label="Навигация">
+            <div
+              className="mobile-dock-slider"
+              style={{
+                width: `${100 / TABS.length}%`,
+                transform: `translateX(${tabIndex * 100}%)`,
+              }}
+            />
+            {TABS.map(({ id, label, icon: Icon }) => {
+              const active = tab === id;
+              const showPip = (id === 'today' && !!eveningPromptDate) || (id === 'tasks' && inboxCount > 0);
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  data-tab={id}
+                  onClick={() => switchTab(id)}
+                  className={`mobile-dock-btn ${active ? 'active' : ''}`}
+                >
+                  <Icon size={19} strokeWidth={active ? 2.2 : 1.75} />
+                  <span className="text-[10.5px] leading-none mt-0.5 truncate max-w-full px-0.5">{label}</span>
+                  {showPip && <span className="dock-pip" />}
+                </button>
+              );
+            })}
+          </nav>
+        ) : (
+          <footer className="z-mid shrink-0 pt-2">
+            <div
+              className="flex flex-wrap items-center justify-between gap-3 pt-2 text-[11.5px]"
+              style={{ borderTop: '1px solid var(--hair)' }}
+            >
+              <div className="flex items-center gap-2.5 tnum" style={{ color: 'var(--fg-2)' }}>
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(true)}
+                  className="flex items-center gap-1.5 cursor-pointer hover:text-[var(--fg)]"
+                >
+                  <span
+                    className="w-1.5 h-1.5 rounded-full"
+                    style={{
+                      background:
+                        sync.on && sync.status !== 'error' && sync.status !== 'auth'
+                          ? 'var(--bar-green)'
+                          : sync.on
+                            ? 'var(--bar-red)'
+                            : 'var(--fg-3)',
+                    }}
+                  />
+                  <span>
+                    {sync.on
+                      ? sync.status === 'busy'
+                        ? 'Синхронизация…'
+                        : sync.realtime
+                          ? 'E2EE Realtime'
+                          : 'E2EE Sync'
+                      : 'Локально'}
+                  </span>
+                </button>
+                <span style={{ color: 'var(--fg-3)' }}>·</span>
+                <span>
+                  Фокус: {Math.round(focusStats.todayMin)} / {focusStats.goal}м ({focusStats.streak}д)
+                </span>
+              </div>
+
+              <div className="hidden sm:flex items-center gap-5">
+                <button type="button" onClick={() => setCmdOpen(true)} className="cursor-pointer hover:opacity-80">
+                  <span className="font-semibold mr-1.5" style={{ color: 'var(--orange)' }}>
+                    K
+                  </span>
+                  Поиск / Добавить
+                </button>
+                <button
+                  type="button"
+                  onClick={() => (activeFocus ? setFocusOverlayOpen(true) : switchTab('focus'))}
+                  className="cursor-pointer hover:opacity-80"
+                >
+                  <span className="font-semibold mr-1.5" style={{ color: 'var(--orange)' }}>
+                    F
+                  </span>
+                  Фокус
+                </button>
+                <button type="button" onClick={() => stepTab(1)} className="cursor-pointer hover:opacity-80">
+                  <span className="font-semibold mr-1.5" style={{ color: 'var(--orange)' }}>
+                    Q / E
+                  </span>
+                  Вкладки
+                </button>
+              </div>
+            </div>
+          </footer>
+        )}
       </HoloStage>
 
       <CommandPalette />

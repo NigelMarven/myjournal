@@ -77,6 +77,7 @@ interface StoreValue {
   weeklyReviewOpen: boolean;
   setWeeklyReviewOpen: (open: boolean) => void;
   markBackupDone: () => void;
+  registerBackHandler: (fn: () => boolean) => () => void;
 }
 
 const StoreContext = createContext<StoreValue | null>(null);
@@ -126,6 +127,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [eveningModalDate, setEveningModalDate] = useState<string | null>(null);
   const [weeklyReviewOpen, setWeeklyReviewOpen] = useState(false);
   const [eveningDismissed, setEveningDismissed] = useState<string>('');
+  const backHandlersRef = useRef<Array<() => boolean>>([]);
+
+  const registerBackHandler = useCallback((fn: () => boolean) => {
+    backHandlersRef.current.push(fn);
+    return () => {
+      backHandlersRef.current = backHandlersRef.current.filter((h) => h !== fn);
+    };
+  }, []);
 
   const [sysDark, setSysDark] = useState<boolean>(() => {
     try {
@@ -434,6 +443,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setFocusOverlayOpen(false);
         return true;
       }
+      // Screen-level mobile detail sheets / drawers
+      for (let i = backHandlersRef.current.length - 1; i >= 0; i -= 1) {
+        if (backHandlersRef.current[i]()) return true;
+      }
       if (tab !== 'today') {
         setTab('today');
         return true;
@@ -474,6 +487,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       weeklyReviewOpen,
       setWeeklyReviewOpen,
       markBackupDone,
+      registerBackHandler,
     }),
     [
       data,
@@ -498,6 +512,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       eveningModalDate,
       weeklyReviewOpen,
       markBackupDone,
+      registerBackHandler,
     ]
   );
 
@@ -508,7 +523,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       {toastItem && (
         <div
           key={toastItem.k}
-          className="fixed bottom-12 left-1/2 -translate-x-1/2 z-[260] flex items-center gap-3 px-4 py-2 text-xs font-semibold tracking-wide"
+          className="fixed bottom-[74px] md:bottom-12 left-1/2 -translate-x-1/2 z-[260] flex items-center gap-3 px-4 py-2.5 text-xs font-semibold tracking-wide max-w-[92vw]"
           style={{
             background: 'var(--orange-grad)',
             color: 'var(--orange-fg)',

@@ -1,5 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ChevronLeft, X } from 'lucide-react';
+import { useHorizontalSwipe } from '../lib/mobile';
 import {
   getCachedImageUrl,
   getImageGen,
@@ -114,6 +116,85 @@ export const IdbImage: React.FC<{
   return <img src={url} alt={alt} className={className} loading="lazy" />;
 };
 
+export const MobileDetailSheet: React.FC<{
+  title: string;
+  subtitle?: string;
+  onBack: () => void;
+  rightSlot?: React.ReactNode;
+  footer?: React.ReactNode;
+  children: React.ReactNode;
+}> = ({ title, subtitle, onBack, rightSlot, footer, children }) => {
+  const { dragOffset, handlers } = useHorizontalSwipe({
+    onSwipeRight: onBack,
+    threshold: 60,
+  });
+
+  const sheet = (
+    <div
+      className="fixed inset-0 z-[180] flex flex-col mobile-sheet-in"
+      style={{
+        background: 'var(--bg)',
+        transform: dragOffset > 0 ? `translateX(${dragOffset}px)` : undefined,
+        transition: dragOffset > 0 ? 'none' : 'transform 200ms cubic-bezier(.16, 1, .3, 1)',
+      }}
+      {...handlers}
+    >
+      <div
+        className="h-[2px] shrink-0"
+        style={{ background: 'var(--orange-grad)', boxShadow: '0 0 12px var(--orange)' }}
+      />
+      <header
+        className="flex items-center justify-between gap-2 px-2.5 py-2.5 shrink-0"
+        style={{
+          background: 'var(--bg-solid)',
+          borderBottom: '1px solid var(--hair)',
+          paddingTop: 'max(10px, var(--native-inset-top, env(safe-area-inset-top, 0px)))',
+        }}
+      >
+        <button
+          type="button"
+          onClick={onBack}
+          className="flex items-center gap-1 px-2 py-1.5 text-sm font-semibold cursor-pointer shrink-0"
+          style={{ color: 'var(--orange)' }}
+        >
+          <ChevronLeft size={20} /> Назад
+        </button>
+        <div className="min-w-0 flex-1 text-center px-1">
+          <div className="text-sm font-medium truncate">{title}</div>
+          {subtitle && (
+            <div className="text-[11px] truncate" style={{ color: 'var(--fg-3)' }}>
+              {subtitle}
+            </div>
+          )}
+        </div>
+        <div className="flex items-center gap-1 shrink-0 min-w-[60px] justify-end">
+          {rightSlot}
+        </div>
+      </header>
+
+      <div className="flex-1 min-h-0 overflow-y-auto shd-scroll px-4 py-4">
+        {children}
+      </div>
+
+      {footer && (
+        <div
+          className="px-4 py-3 shrink-0 flex items-center gap-2"
+          style={{
+            background: 'var(--bg-solid)',
+            borderTop: '1px solid var(--hair)',
+            paddingBottom: 'max(12px, var(--native-inset-bottom, env(safe-area-inset-bottom, 0px)))',
+          }}
+        >
+          {footer}
+        </div>
+      )}
+    </div>
+  );
+
+  const portalTarget = typeof document !== 'undefined' ? document.querySelector('.shd-root') || document.body : null;
+  return portalTarget ? createPortal(sheet, portalTarget) : sheet;
+};
+
 export const ModalShell: React.FC<{
   title: string;
   subtitle?: string;
@@ -122,6 +203,9 @@ export const ModalShell: React.FC<{
   wide?: boolean;
   children: React.ReactNode;
 }> = ({ title, subtitle, onClose, footer, wide = false, children }) => {
+  const dragYRef = useRef<number | null>(null);
+  const [sheetY, setSheetY] = useState(0);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -130,25 +214,54 @@ export const ModalShell: React.FC<{
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  return (
+  const onHeaderTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length !== 1) return;
+    dragYRef.current = e.touches[0].clientY;
+  };
+  const onHeaderTouchMove = (e: React.TouchEvent) => {
+    if (dragYRef.current === null || e.touches.length !== 1) return;
+    const dy = e.touches[0].clientY - dragYRef.current;
+    if (dy > 0) setSheetY(Math.min(200, dy));
+  };
+  const onHeaderTouchEnd = () => {
+    if (sheetY > 75) {
+      setSheetY(0);
+      dragYRef.current = null;
+      onClose();
+      return;
+    }
+    setSheetY(0);
+    dragYRef.current = null;
+  };
+
+  const modal = (
     <div
-      className="modal-bg fixed inset-0 z-[210] flex items-center justify-center p-3 sm:p-6"
+      className="modal-bg fixed inset-0 z-[210] flex items-end sm:items-center justify-center p-0 sm:p-6"
       style={{ background: 'rgba(2,2,4,0.82)', backdropFilter: 'blur(10px)' }}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
-        className={`w-full ${wide ? 'max-w-[740px]' : 'max-w-[540px]'} max-h-[90vh] flex flex-col holo-in`}
+        className={`w-full ${wide ? 'sm:max-w-[740px]' : 'sm:max-w-[540px]'} max-h-[92dvh] sm:max-h-[90vh] flex flex-col holo-in`}
         style={{
           background: 'var(--bg-solid)',
           border: '1px solid var(--hair-hi)',
           boxShadow: '0 30px 90px rgba(0,0,0,0.86)',
+          transform: sheetY ? `translateY(${sheetY}px)` : undefined,
+          transition: sheetY ? 'none' : 'transform 200ms cubic-bezier(.16, 1, .3, 1)',
         }}
       >
         <div className="h-[2px] shrink-0" style={{ background: 'var(--orange-grad)', boxShadow: '0 0 12px var(--orange)' }} />
-        <div className="flex items-start justify-between gap-3 px-5 py-4 shrink-0" style={{ borderBottom: '1px solid var(--hair)' }}>
+        <div
+          className="flex items-start justify-between gap-3 px-4 sm:px-5 py-3.5 sm:py-4 shrink-0 touch-none"
+          style={{ borderBottom: '1px solid var(--hair)' }}
+          onTouchStart={onHeaderTouchStart}
+          onTouchMove={onHeaderTouchMove}
+          onTouchEnd={onHeaderTouchEnd}
+        >
           <div className="min-w-0">
+            <div className="sm:hidden w-9 h-1 mb-2.5 mx-auto opacity-40" style={{ background: 'var(--fg-2)' }} />
             <h2 className="text-lg font-medium leading-tight">{title}</h2>
             {subtitle && (
               <div className="text-xs mt-1" style={{ color: 'var(--fg-2)' }}>
@@ -160,21 +273,30 @@ export const ModalShell: React.FC<{
             type="button"
             onClick={onClose}
             aria-label="Закрыть"
-            className="p-1.5 cursor-pointer hover:bg-[var(--row-hover)] transition"
+            className="p-2 cursor-pointer hover:bg-[var(--row-hover)] transition"
             style={{ color: 'var(--fg-2)' }}
           >
-            <X size={18} />
+            <X size={20} />
           </button>
         </div>
-        <div className="flex-1 min-h-0 overflow-y-auto shd-scroll p-5">{children}</div>
+        <div className="flex-1 min-h-0 overflow-y-auto shd-scroll p-4 sm:p-5">{children}</div>
         {footer && (
-          <div className="px-5 py-3.5 shrink-0 flex flex-wrap items-center justify-end gap-2" style={{ borderTop: '1px solid var(--hair)' }}>
+          <div
+            className="px-4 sm:px-5 py-3.5 shrink-0 flex flex-wrap items-center justify-end gap-2"
+            style={{
+              borderTop: '1px solid var(--hair)',
+              paddingBottom: 'max(14px, var(--native-inset-bottom, env(safe-area-inset-bottom, 0px)))',
+            }}
+          >
             {footer}
           </div>
         )}
       </div>
     </div>
   );
+
+  const portalTarget = typeof document !== 'undefined' ? document.querySelector('.shd-root') || document.body : null;
+  return portalTarget ? createPortal(modal, portalTarget) : modal;
 };
 
 // Lightweight safe Markdown renderer for Journal & Task descriptions

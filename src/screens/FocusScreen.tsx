@@ -143,35 +143,35 @@ export const FocusScreen: React.FC = () => {
   };
 
   return (
-    <div className="h-full flex flex-col gap-3.5 overflow-y-auto shd-scroll pr-0.5" style={{ transformStyle: 'preserve-3d' }}>
+    <div className="lg:h-full flex flex-col gap-3 lg:gap-3.5 lg:overflow-y-auto shd-scroll lg:pr-0.5 pb-3 lg:pb-0" style={{ transformStyle: 'preserve-3d' }}>
       {/* Active Session Resume Strip */}
       {focus.active && (
         <div
           onClick={() => setFocusOverlayOpen(true)}
-          className="col-pane px-5 py-3.5 flex items-center justify-between gap-3 cursor-pointer holo-in"
+          className="col-pane px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 cursor-pointer holo-in"
           style={{ background: 'var(--orange-grad)', color: 'var(--orange-fg)', boxShadow: 'var(--orange-glow)' }}
         >
-          <div>
+          <div className="min-w-0">
             <div className="text-xs font-bold uppercase tracking-wider">Сессия идёт прямо сейчас</div>
-            <div className="text-sm font-medium mt-0.5">{focus.active.title || 'Фокус-сессия'}</div>
+            <div className="text-sm font-medium mt-0.5 truncate">{focus.active.title || 'Фокус-сессия'}</div>
           </div>
-          <span className="text-xs font-bold">Развернуть →</span>
+          <span className="text-xs font-bold shrink-0">Развернуть →</span>
         </div>
       )}
 
-      {/* 3 Floating Division Tiles */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 shrink-0" style={{ transformStyle: 'preserve-3d' }}>
+      {/* 3 Floating Division Tiles (Mobile: Timer full-width + Stopwatch & Streak side-by-side) */}
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 md:gap-3.5 shrink-0" style={{ transformStyle: 'preserve-3d' }}>
         {/* Tile 1: Countdown Timer */}
-        <div onClick={() => startSession('timer')} className="shd-tile active holo-in">
+        <div onClick={() => startSession('timer')} className="shd-tile active holo-in col-span-2 md:col-span-1">
           <div className="flex justify-between text-xs">
             <span>Таймер</span>
             <span className="tnum">
               {planMin}м{breakMin > 0 ? ` / ${breakMin}м` : ''}
             </span>
           </div>
-          <div className="my-5 text-center">
-            <div className="tnum text-[48px] font-light leading-none">{pad2(planMin)}:00</div>
-            <div className="text-xs mt-2 muted">
+          <div className="my-3 md:my-5 text-center">
+            <div className="tnum text-[44px] md:text-[48px] font-light leading-none">{pad2(planMin)}:00</div>
+            <div className="text-xs mt-1.5 md:mt-2 muted">
               {strictScreen ? 'Строгий экран ВКЛ' : 'Фоновый учёт включён'}
             </div>
           </div>
@@ -189,14 +189,14 @@ export const FocusScreen: React.FC = () => {
             <span>Секундомер</span>
             <span className="tnum">∞</span>
           </div>
-          <div className="my-5 text-center">
-            <div className="tnum text-[48px] font-light leading-none">00:00</div>
-            <div className="text-xs mt-2 muted" style={{ color: 'var(--fg-2)' }}>
-              Без лимита и без капчи
+          <div className="my-3 md:my-5 text-center">
+            <div className="tnum text-[32px] md:text-[48px] font-light leading-none">00:00</div>
+            <div className="text-[11px] md:text-xs mt-1.5 md:mt-2 muted" style={{ color: 'var(--fg-2)' }}>
+              Без лимита
             </div>
           </div>
-          <div className="text-xs flex justify-between items-center muted" style={{ color: 'var(--fg-2)' }}>
-            <span>Свободный поток</span>
+          <div className="text-[11px] md:text-xs flex justify-between items-center muted" style={{ color: 'var(--fg-2)' }}>
+            <span>Поток</span>
             <span>→</span>
           </div>
         </div>
@@ -204,22 +204,22 @@ export const FocusScreen: React.FC = () => {
         {/* Tile 3: Streak, Freezes & Daily Goal */}
         <div onClick={() => setConfigOpen(true)} className="shd-tile holo-in hd2">
           <div className="flex justify-between text-xs muted" style={{ color: 'var(--fg-2)' }}>
-            <span className="flex items-center gap-1.5">
-              <Flame size={14} /> Серия
+            <span className="flex items-center gap-1">
+              <Flame size={13} /> Серия
             </span>
             <span className="tnum flex items-center gap-1">
               <Snowflake size={12} /> {stats.freezes}/2
             </span>
           </div>
-          <div className="my-5 text-center">
-            <div className="tnum text-[48px] font-light leading-none">{pad2(stats.streak)} дн.</div>
-            <div className="text-xs mt-2 muted tnum" style={{ color: 'var(--fg-2)' }}>
-              Сегодня {Math.round(stats.todayMin)} / {stats.goal} мин · рекорд {stats.best}д
+          <div className="my-3 md:my-5 text-center">
+            <div className="tnum text-[32px] md:text-[48px] font-light leading-none">{pad2(stats.streak)} дн.</div>
+            <div className="text-[11px] md:text-xs mt-1.5 md:mt-2 muted tnum" style={{ color: 'var(--fg-2)' }}>
+              {Math.round(stats.todayMin)}/{stats.goal}м · рек. {stats.best}д
             </div>
           </div>
-          <div className="text-xs flex justify-between items-center muted" style={{ color: 'var(--fg-2)' }}>
-            <span className="flex items-center gap-1.5">
-              <Settings2 size={13} /> Настроить цель и цикл
+          <div className="text-[11px] md:text-xs flex justify-between items-center muted" style={{ color: 'var(--fg-2)' }}>
+            <span className="flex items-center gap-1 truncate">
+              <Settings2 size={12} /> Цель / цикл
             </span>
             <span>⚙</span>
           </div>
@@ -227,9 +227,9 @@ export const FocusScreen: React.FC = () => {
       </div>
 
       {/* Session Context & History */}
-      <div className="grid grid-cols-1 lg:grid-cols-[0.95fr_1.15fr] gap-3.5 flex-1 min-h-0">
+      <div className="grid grid-cols-1 lg:grid-cols-[0.95fr_1.15fr] gap-3 lg:gap-3.5 lg:flex-1 lg:min-h-0">
         {/* Session Setup Panel */}
-        <section className="col-pane p-5 space-y-4 holo-in hd2">
+        <section className="col-pane p-4 sm:p-5 space-y-4 holo-in hd2">
           <div className="flex items-center justify-between">
             <div className="text-xs" style={{ color: 'var(--fg-2)' }}>
               Параметры следующей сессии
@@ -278,7 +278,7 @@ export const FocusScreen: React.FC = () => {
             <div className="text-[11px] mb-1.5" style={{ color: 'var(--fg-3)' }}>
               Длительность таймера (мин)
             </div>
-            <div className="grid grid-cols-6 gap-1">
+            <div className="grid grid-cols-6 gap-1.5">
               {PRESET_MINS.map((m) => (
                 <button
                   key={m}
@@ -287,7 +287,7 @@ export const FocusScreen: React.FC = () => {
                     sfx('nav');
                     setPlanMin(m);
                   }}
-                  className="py-1.5 tnum text-xs font-semibold cursor-pointer"
+                  className="py-2.5 lg:py-1.5 tnum text-xs font-semibold cursor-pointer"
                   style={{
                     background: planMin === m ? 'var(--orange-grad)' : 'var(--row-bg)',
                     color: planMin === m ? 'var(--orange-fg)' : 'var(--fg-2)',
@@ -305,18 +305,18 @@ export const FocusScreen: React.FC = () => {
               type="checkbox"
               checked={strictScreen}
               onChange={(e) => setStrictScreen(e.target.checked)}
-              className="accent-[#FF8200]"
+              className="accent-[#FF8200] w-4 h-4"
             />
           </label>
         </section>
 
         {/* Recent Sessions History */}
-        <section className="col-pane p-5 flex flex-col min-h-0 holo-in hd3">
+        <section className="col-pane p-4 sm:p-5 flex flex-col lg:min-h-0 holo-in hd3">
           <div className="flex items-center justify-between text-xs mb-3" style={{ color: 'var(--fg-2)' }}>
             <span>Последние сессии</span>
             <span className="tnum">Всего: {focus.sessions.length}</span>
           </div>
-          <div className="flex-1 min-h-0 overflow-y-auto shd-scroll space-y-1.5">
+          <div className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto shd-scroll space-y-1.5">
             {recentSessions.map((s) => (
               <div key={s.id} className="shd-row px-3.5 py-2.5 justify-between items-center gap-3">
                 <div className="min-w-0">

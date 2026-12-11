@@ -1,6 +1,6 @@
 [package]
 name = "myjournal"
-version = "2.0.0"
+version = "2.0.1"
 description = "MyJournal 2.0 — Личная ОС: задачи, фокус, привычки, дневник и аналитика"
 authors = ["MyJournal"]
 edition = "2021"

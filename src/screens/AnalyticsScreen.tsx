@@ -46,12 +46,14 @@ import {
   TrendLineChart,
   WeeklyFocusBarChart,
 } from '../components/AnalyticsCharts';
+import { useIsMobile } from '../lib/mobile';
 import { sfx } from '../lib/audio';
 
 type SubView = 'calendar' | 'trends' | 'habits';
 
 export const AnalyticsScreen: React.FC = () => {
   const { data, update, ask, undoable, toast, setEveningModalDate, setWeeklyReviewOpen } = useStore();
+  const isMobile = useIsMobile();
   const today = todayKey();
 
   const [subView, setSubView] = useState<SubView>('calendar');
@@ -159,42 +161,79 @@ export const AnalyticsScreen: React.FC = () => {
   };
 
   return (
-    <div className="h-full flex flex-col gap-3" style={{ transformStyle: 'preserve-3d' }}>
-      {/* Sub-Navigation Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div className="flex flex-wrap gap-1.5">
-          {(
-            [
-              ['calendar', 'Календарь и Срез', Calendar],
-              ['trends', 'Тренды и Корреляции', Activity],
-              ['habits', 'Разбор привычек', BarChart2],
-            ] as Array<[SubView, string, React.ComponentType<{ size?: number }>]>
-          ).map(([id, label, Icon]) => (
+    <div className="lg:h-full flex flex-col gap-3 pb-3 lg:pb-0" style={{ transformStyle: 'preserve-3d' }}>
+      {/* Sub-Navigation Bar (Mobile: clean 4-col fit without clipping · Desktop: full labels) */}
+      <div className="flex items-center justify-between gap-2 shrink-0">
+        {isMobile ? (
+          <div className="grid grid-cols-4 gap-1.5 w-full">
+            {(
+              [
+                ['calendar', 'Календарь'],
+                ['trends', 'Тренды'],
+                ['habits', 'Привычки'],
+              ] as Array<[SubView, string]>
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  sfx('nav');
+                  setSubView(id);
+                }}
+                className={`${subView === id ? 'btn-amber' : 'btn-ghost'} text-[11.5px] py-2 px-1 justify-center`}
+              >
+                {label}
+              </button>
+            ))}
             <button
-              key={id}
               type="button"
               onClick={() => {
-                sfx('nav');
-                setSubView(id);
+                sfx('tab');
+                setWeeklyReviewOpen(true);
               }}
-              className={subView === id ? 'btn-amber text-xs py-1.5 px-3.5' : 'btn-ghost text-xs py-1.5 px-3.5'}
+              className="btn-ghost text-[11.5px] py-2 px-1 justify-center"
+              style={{ borderColor: 'var(--orange)', color: 'var(--orange)' }}
             >
-              <Icon size={13} /> {label}
+              Неделя
             </button>
-          ))}
-        </div>
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {(
+                [
+                  ['calendar', 'Календарь и Срез', Calendar],
+                  ['trends', 'Тренды и Корреляции', Activity],
+                  ['habits', 'Разбор привычек', BarChart2],
+                ] as Array<[SubView, string, React.ComponentType<{ size?: number }>]>
+              ).map(([id, label, Icon]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => {
+                    sfx('nav');
+                    setSubView(id);
+                  }}
+                  className={`${subView === id ? 'btn-amber' : 'btn-ghost'} text-xs py-1.5 px-3.5 shrink-0 whitespace-nowrap`}
+                >
+                  <Icon size={13} /> {label}
+                </button>
+              ))}
+            </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            sfx('tab');
-            setWeeklyReviewOpen(true);
-          }}
-          className="btn-ghost text-xs py-1.5 px-3"
-          style={{ borderColor: 'var(--orange)', color: 'var(--orange)' }}
-        >
-          Weekly Review →
-        </button>
+            <button
+              type="button"
+              onClick={() => {
+                sfx('tab');
+                setWeeklyReviewOpen(true);
+              }}
+              className="btn-ghost text-xs py-1.5 px-3 shrink-0 whitespace-nowrap"
+              style={{ borderColor: 'var(--orange)', color: 'var(--orange)' }}
+            >
+              Weekly Review →
+            </button>
+          </>
+        )}
       </div>
 
       {/* ============================================================
@@ -202,11 +241,11 @@ export const AnalyticsScreen: React.FC = () => {
           ============================================================ */}
       {subView === 'calendar' && (
         <div
-          className="grid flex-1 min-h-0 gap-3.5 grid-cols-1 lg:grid-cols-[1fr_1.02fr_0.95fr]"
+          className="grid lg:flex-1 lg:min-h-0 gap-3 lg:gap-3.5 grid-cols-1 lg:grid-cols-[1fr_1.02fr_0.95fr]"
           style={{ transformStyle: 'preserve-3d' }}
         >
           {/* COL 1: CALENDAR + COUNTERS */}
-          <section className="col-pane p-4 sm:p-5 overflow-y-auto shd-scroll space-y-5 holo-in">
+          <section className="col-pane p-4 sm:p-5 lg:overflow-y-auto shd-scroll space-y-5 holo-in order-1">
             <div>
               <div className="flex items-center justify-between mb-3">
                 <button type="button" onClick={() => shiftMonth(-1)} className="p-1.5 cursor-pointer hover:bg-[var(--row-hover)]">
@@ -347,7 +386,7 @@ export const AnalyticsScreen: React.FC = () => {
           </section>
 
           {/* COL 2: COMPACT HABIT CATALOG */}
-          <section className="col-pane p-4 sm:p-5 overflow-y-auto shd-scroll holo-in hd1">
+          <section className="col-pane p-4 sm:p-5 lg:overflow-y-auto shd-scroll holo-in hd1 order-3 lg:order-2">
             <div className="flex items-center justify-between mb-3">
               <div>
                 <div className="text-sm font-medium">Привычки ({data.cards.length})</div>
@@ -438,8 +477,8 @@ export const AnalyticsScreen: React.FC = () => {
             </div>
           </section>
 
-          {/* COL 3: FULL DAY TIME MACHINE */}
-          <section className="col-pane p-5 overflow-y-auto shd-scroll space-y-4 holo-in hd2">
+          {/* COL 3: FULL DAY TIME MACHINE (On mobile sits right below Calendar!) */}
+          <section className="col-pane p-4 sm:p-5 lg:overflow-y-auto shd-scroll space-y-4 holo-in hd2 order-2 lg:order-3">
             <div className="flex items-baseline justify-between pb-3" style={{ borderBottom: '1px solid var(--hair)' }}>
               <div>
                 <div className="text-[11px] uppercase tracking-wider" style={{ color: 'var(--orange)' }}>
@@ -553,7 +592,7 @@ export const AnalyticsScreen: React.FC = () => {
           SUBVIEW 2: TRENDS, FOCUS ALLOCATION, CORRELATIONS, PLAN VS FACT
           ============================================================ */}
       {subView === 'trends' && (
-        <div className="flex-1 min-h-0 overflow-y-auto shd-scroll space-y-3.5 pr-0.5">
+        <div className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto shd-scroll space-y-3.5 lg:pr-0.5">
           {/* Row 1: Day Score Trend + Weekly Focus */}
           <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_0.95fr] gap-3.5">
             <section className="col-pane p-5 holo-in">
@@ -778,65 +817,100 @@ export const AnalyticsScreen: React.FC = () => {
           ============================================================ */}
       {subView === 'habits' && (
         <div
-          className="grid flex-1 min-h-0 gap-3.5 grid-cols-1 lg:grid-cols-[340px_1fr]"
+          className="grid lg:flex-1 lg:min-h-0 gap-3 lg:gap-3.5 grid-cols-1 lg:grid-cols-[340px_1fr]"
           style={{ transformStyle: 'preserve-3d' }}
         >
-          {/* Left habit selector */}
-          <section className="col-pane p-4 overflow-y-auto shd-scroll space-y-1.5 holo-in">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs" style={{ color: 'var(--fg-2)' }}>
-                Выбери привычку для разбора
-              </span>
+          {/* Habit selector (Mobile: horizontal chips · Desktop: vertical list) */}
+          {isMobile ? (
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              {allHabitDeep.map((st) => {
+                const sel = activeHabitDeep?.card.id === st.card.id;
+                return (
+                  <button
+                    key={st.card.id}
+                    type="button"
+                    onClick={() => {
+                      setSelHabitId(st.card.id);
+                      sfx('nav');
+                    }}
+                    className="px-3 py-2 text-xs shrink-0 whitespace-nowrap flex items-center gap-1.5 cursor-pointer"
+                    style={{
+                      background: sel ? 'var(--orange-grad)' : 'var(--row-bg)',
+                      color: sel ? 'var(--orange-fg)' : 'var(--fg)',
+                      border: `1px solid ${sel ? 'transparent' : 'var(--hair)'}`,
+                      fontWeight: sel ? 600 : 400,
+                    }}
+                  >
+                    <span>{st.card.name}</span>
+                    <span className="tnum opacity-80">{st.avg30 !== null ? st.avg30.toFixed(1) : '—'}</span>
+                  </button>
+                );
+              })}
               <button
                 type="button"
                 onClick={() => setEditingHabit(makeHabitCard())}
-                className="btn-ghost text-[11px] py-1 px-2"
+                className="btn-ghost text-xs py-2 px-3 shrink-0 whitespace-nowrap"
               >
                 + Новая
               </button>
             </div>
-            {allHabitDeep.map((st) => {
-              const sel = activeHabitDeep?.card.id === st.card.id;
-              return (
-                <div
-                  key={st.card.id}
-                  onClick={() => {
-                    setSelHabitId(st.card.id);
-                    sfx('nav');
-                  }}
-                  className={`shd-row ${sel ? 'selected' : ''} items-center`}
+          ) : (
+            <section className="col-pane p-4 overflow-y-auto shd-scroll space-y-1.5 holo-in">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs" style={{ color: 'var(--fg-2)' }}>
+                  Выбери привычку для разбора
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setEditingHabit(makeHabitCard())}
+                  className="btn-ghost text-[11px] py-1 px-2"
                 >
-                  <div className="sheen" />
+                  + Новая
+                </button>
+              </div>
+              {allHabitDeep.map((st) => {
+                const sel = activeHabitDeep?.card.id === st.card.id;
+                return (
                   <div
-                    className="w-[4.5px] self-stretch shrink-0"
-                    style={{ background: sel ? '#09090B' : scoreColorVar(st.avg30, thr) }}
-                  />
-                  <div className="flex-1 min-w-0 px-3 py-2.5 flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-[13.5px] font-medium truncate">{st.card.name}</div>
-                      <div className="text-[11px] muted tnum" style={{ color: 'var(--fg-2)' }}>
-                        Стрик: {st.currentStreak}д (рек. {st.bestStreak}д)
-                      </div>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <div className="tnum text-base font-semibold">
-                        {st.avg30 !== null ? st.avg30.toFixed(1) : '—'}
-                      </div>
-                      {st.trend14 !== null && (
-                        <div className="tnum text-[10px] flex items-center justify-end gap-0.5 muted">
-                          {st.trend14 > 0 ? <TrendingUp size={10} /> : st.trend14 < 0 ? <TrendingDown size={10} /> : null}
-                          {st.trend14 > 0 ? `+${st.trend14.toFixed(1)}` : st.trend14.toFixed(1)}
+                    key={st.card.id}
+                    onClick={() => {
+                      setSelHabitId(st.card.id);
+                      sfx('nav');
+                    }}
+                    className={`shd-row ${sel ? 'selected' : ''} items-center`}
+                  >
+                    <div className="sheen" />
+                    <div
+                      className="w-[4.5px] self-stretch shrink-0"
+                      style={{ background: sel ? '#09090B' : scoreColorVar(st.avg30, thr) }}
+                    />
+                    <div className="flex-1 min-w-0 px-3 py-2.5 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-[13.5px] font-medium truncate">{st.card.name}</div>
+                        <div className="text-[11px] muted tnum" style={{ color: 'var(--fg-2)' }}>
+                          Стрик: {st.currentStreak}д (рек. {st.bestStreak}д)
                         </div>
-                      )}
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="tnum text-base font-semibold">
+                          {st.avg30 !== null ? st.avg30.toFixed(1) : '—'}
+                        </div>
+                        {st.trend14 !== null && (
+                          <div className="tnum text-[10px] flex items-center justify-end gap-0.5 muted">
+                            {st.trend14 > 0 ? <TrendingUp size={10} /> : st.trend14 < 0 ? <TrendingDown size={10} /> : null}
+                            {st.trend14 > 0 ? `+${st.trend14.toFixed(1)}` : st.trend14.toFixed(1)}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
-              );
-            })}
-          </section>
+                );
+              })}
+            </section>
+          )}
 
           {/* Right habit deep analytics */}
-          <section className="col-pane p-5 sm:p-6 overflow-y-auto shd-scroll space-y-5 holo-in hd1">
+          <section className="col-pane p-4 sm:p-6 lg:overflow-y-auto shd-scroll space-y-5 holo-in hd1">
             {activeHabitDeep ? (
               <>
                 <div className="flex flex-wrap items-start justify-between gap-3 pb-4" style={{ borderBottom: '1px solid var(--hair)' }}>
