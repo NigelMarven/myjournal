@@ -218,14 +218,18 @@ const AppShell: React.FC = () => {
 
   return (
     <div className="shd-root" data-theme={resolvedTheme}>
-      <HoloStage theme={resolvedTheme} tiltEnabled={data.settings.tilt3d}>
+      <HoloStage theme={resolvedTheme} tiltEnabled={data.settings.tilt3d} glitchKey={scanKey}>
         {/* TOP NAVIGATION BAR (Desktop: Q/E Division tabs · Mobile: Compact HUD header) */}
         <header className="z-mid shrink-0 md:pb-2.5">
           {isCompactNav ? (
             <div
               className="flex items-center justify-between px-3 py-2 relative"
               style={{
-                background: 'var(--bg-solid)',
+                background:
+                  resolvedTheme === 'dark'
+                    ? 'linear-gradient(180deg, rgba(6,7,10,0.88) 0%, rgba(4,5,8,0.68) 100%)'
+                    : 'rgba(244,245,249,0.9)',
+                backdropFilter: 'blur(18px)',
                 borderBottom: '1px solid var(--hair)',
                 paddingTop: 'max(8px, var(--native-inset-top, env(safe-area-inset-top, 0px)))',
               }}
@@ -379,7 +383,7 @@ const AppShell: React.FC = () => {
           )}
         </header>
 
-        {/* ACTIVE SCREEN (Unified single scroll on mobile + horizontal tab swipe!) */}
+        {/* ACTIVE SCREEN (ISAC chromatic materialization on tab change + mobile swipe) */}
         <main
           className="z-base flex-1 min-h-0 overflow-y-auto shd-scroll px-2.5 py-2.5 md:px-0 md:py-1.5"
           style={{
@@ -389,11 +393,13 @@ const AppShell: React.FC = () => {
           }}
           {...tabSwipeHandlers}
         >
-          {tab === 'today' && <TodayScreen />}
-          {tab === 'tasks' && <TasksScreen />}
-          {tab === 'focus' && <FocusScreen />}
-          {tab === 'journal' && <JournalScreen />}
-          {tab === 'analytics' && <AnalyticsScreen />}
+          <div key={tab} className="lg:h-full isac-view-enter" style={{ transformStyle: 'preserve-3d' }}>
+            {tab === 'today' && <TodayScreen />}
+            {tab === 'tasks' && <TasksScreen />}
+            {tab === 'focus' && <FocusScreen />}
+            {tab === 'journal' && <JournalScreen />}
+            {tab === 'analytics' && <AnalyticsScreen />}
+          </div>
         </main>
 
         {/* BOTTOM NAVIGATION: Mobile Thumb Dock vs Desktop Telemetry Footer */}

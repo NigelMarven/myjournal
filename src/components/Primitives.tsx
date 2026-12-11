@@ -10,6 +10,20 @@ import {
   subscribeImages,
 } from '../lib/idb';
 
+/** Division 2 dual-opacity 2-digit number: leading zero is dimmed (e.g. "02", "00") */
+export const DimNum: React.FC<{ value: number; className?: string }> = ({ value, className = '' }) => {
+  const n = Math.max(0, Math.floor(Math.abs(value)));
+  if (n < 10) {
+    return (
+      <span className={`tnum ${className}`}>
+        <span className="dim-zero">0</span>
+        {n}
+      </span>
+    );
+  }
+  return <span className={`tnum ${className}`}>{n}</span>;
+};
+
 export const ThinRing: React.FC<{
   pct: number;
   size: number;
@@ -18,18 +32,44 @@ export const ThinRing: React.FC<{
   strokeColor?: string;
   glow?: boolean;
 }> = ({ pct, size, topVal, subVal, strokeColor, glow = false }) => {
-  const r = size / 2 - 5;
+  const r = size / 2 - 6;
   const c = 2 * Math.PI * r;
   const clamped = Math.max(0, Math.min(1, pct));
   const off = c * (1 - clamped);
+  const showTicks = size >= 84;
 
   return (
     <div className="relative inline-flex items-center justify-center shrink-0" style={{ width: size, height: size }}>
       <svg
         viewBox={`0 0 ${size} ${size}`}
         className="w-full h-full"
-        style={glow ? { filter: 'drop-shadow(0 0 10px rgba(255,255,255,0.18))' } : undefined}
+        style={
+          glow
+            ? {
+                filter: `drop-shadow(0 0 12px ${strokeColor ? 'rgba(255,140,20,0.28)' : 'rgba(255,255,255,0.22)'})`,
+              }
+            : undefined
+        }
       >
+        {showTicks &&
+          Array.from({ length: 24 }, (_, i) => {
+            const a = ((i * 15 - 90) * Math.PI) / 180;
+            const maj = i % 6 === 0;
+            const r1 = size / 2 - (maj ? 3.5 : 2.2);
+            const r2 = size / 2 - 0.8;
+            return (
+              <line
+                key={i}
+                x1={size / 2 + r1 * Math.cos(a)}
+                y1={size / 2 + r1 * Math.sin(a)}
+                x2={size / 2 + r2 * Math.cos(a)}
+                y2={size / 2 + r2 * Math.sin(a)}
+                stroke="var(--hair-hi)"
+                strokeOpacity={maj ? 0.65 : 0.25}
+                strokeWidth={maj ? 1.1 : 0.7}
+              />
+            );
+          })}
         <circle
           className="ring-bg"
           cx={size / 2}
@@ -56,15 +96,15 @@ export const ThinRing: React.FC<{
           x={size / 2 - 1.2}
           y={1.5}
           width={2.4}
-          height={size > 60 ? 6.5 : 3.5}
+          height={size > 60 ? 7 : 3.5}
           fill="var(--orange)"
         />
       </svg>
       {topVal !== undefined && (
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-          <div className="tnum text-[26px] font-light leading-none">{topVal}</div>
+          <div className="tnum text-[24px] sm:text-[26px] font-light leading-none">{topVal}</div>
           {subVal && (
-            <div className="text-[11px] mt-1 muted" style={{ color: 'var(--fg-2)' }}>
+            <div className="text-[10.5px] sm:text-[11px] mt-1 muted" style={{ color: 'var(--fg-2)' }}>
               {subVal}
             </div>
           )}

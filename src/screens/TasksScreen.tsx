@@ -720,6 +720,7 @@ export const TasksScreen: React.FC = () => {
                     sfx('nav');
                   }}
                   className={`shd-row ${selected ? 'selected' : ''}`}
+                  style={{ '--row-accent': priorityColorVar(m.priority) } as React.CSSProperties}
                 >
                   <div className="sheen" />
                   <div

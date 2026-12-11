@@ -423,6 +423,7 @@ export const AnalyticsScreen: React.FC = () => {
                       sfx('nav');
                     }}
                     className="shd-row items-center"
+                    style={{ '--row-accent': st.avg30 !== null ? scoreColorVar(st.avg30, thr) : 'var(--bar-blue)' } as React.CSSProperties}
                   >
                     <div
                       className="w-[4.5px] self-stretch shrink-0"
@@ -674,7 +675,11 @@ export const AnalyticsScreen: React.FC = () => {
                           ? 'var(--bar-red)'
                           : 'var(--orange)';
                     return (
-                      <div key={ins.id} className="shd-row items-stretch">
+                      <div
+                        key={ins.id}
+                        className="shd-row items-stretch"
+                        style={{ '--row-accent': col } as React.CSSProperties}
+                      >
                         <div className="w-[4px] shrink-0" style={{ background: col }} />
                         <div className="flex-1 p-3">
                           <div className="flex items-center justify-between gap-2 text-[11px] mb-1">
@@ -878,6 +883,7 @@ export const AnalyticsScreen: React.FC = () => {
                       sfx('nav');
                     }}
                     className={`shd-row ${sel ? 'selected' : ''} items-center`}
+                    style={{ '--row-accent': scoreColorVar(st.avg30, thr) } as React.CSSProperties}
                   >
                     <div className="sheen" />
                     <div

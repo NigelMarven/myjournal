@@ -19,7 +19,7 @@ import {
   weightedAvg,
 } from '../lib/utils';
 import type { DayScoreItem, HabitCard, Mission } from '../lib/types';
-import { MarkdownView, MobileDetailSheet, ThinRing } from '../components/Primitives';
+import { DimNum, MarkdownView, MobileDetailSheet, ThinRing } from '../components/Primitives';
 import { shouldShowSundayReviewBanner } from '../lib/analytics';
 import { SwipeableTaskRow, useIsMobile } from '../lib/mobile';
 import { sfx } from '../lib/audio';
@@ -537,7 +537,9 @@ export const TodayScreen: React.FC = () => {
             </div>
 
             <div className="text-right lg:text-center">
-              <div className="tnum text-[28px] lg:text-[30px] font-light leading-none">{pad2(pct)} %</div>
+              <div className="tnum text-[30px] lg:text-[34px] font-light leading-none">
+                <DimNum value={pct} /> <span className="text-[20px] opacity-75">%</span>
+              </div>
               <div className="text-xs mt-1.5" style={{ color: scoreColorVar(dayAvg, thr) }}>
                 {scoreStatusText(dayAvg, thr)}
               </div>
@@ -630,6 +632,7 @@ export const TodayScreen: React.FC = () => {
                   <div
                     onClick={() => openInspector('task', m.id)}
                     className={`shd-row ${selected ? 'selected' : ''}`}
+                    style={{ '--row-accent': priorityColorVar(m.priority) } as React.CSSProperties}
                   >
                     <div className="sheen" />
                     <div
@@ -721,6 +724,7 @@ export const TodayScreen: React.FC = () => {
                       <div
                         onClick={() => openInspector('task', m.id)}
                         className={`shd-row ${selected ? 'selected' : ''}`}
+                        style={{ '--row-accent': overdue ? 'var(--bar-red)' : priorityColorVar(m.priority) } as React.CSSProperties}
                       >
                         <div className="sheen" />
                         <div
@@ -905,6 +909,7 @@ export const TodayScreen: React.FC = () => {
                   key={h.id}
                   onClick={() => openInspector('habit', h.id)}
                   className={`shd-row ${selected ? 'selected' : ''} items-center`}
+                  style={{ '--row-accent': sc !== null ? scoreColorVar(sc, thr) : 'var(--bar-blue)' } as React.CSSProperties}
                 >
                   <div className="sheen" />
                   <div
