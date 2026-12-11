@@ -1,7 +1,7 @@
 [package]
 name = "myjournal"
-version = "1.1.3"
-description = "MyJournal — миссии, дневник, оценка дня и фокус"
+version = "2.0.0"
+description = "MyJournal 2.0 — Личная ОС: задачи, фокус, привычки, дневник и аналитика"
 authors = ["MyJournal"]
 edition = "2021"
 
@@ -18,6 +18,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-single-instance = "2"
 rfd = "0.15"
 

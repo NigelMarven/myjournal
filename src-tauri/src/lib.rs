@@ -5,7 +5,18 @@ use std::fs;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 use std::path::PathBuf;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
-use tauri::{Manager, PhysicalPosition, PhysicalSize, WindowEvent};
+use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+use tauri::{
+    menu::{Menu, MenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    Manager, PhysicalPosition, PhysicalSize, WindowEvent,
+};
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+static MINIMIZE_TO_TRAY: AtomicBool = AtomicBool::new(true);
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+static QUITTING: AtomicBool = AtomicBool::new(false);
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -46,7 +57,6 @@ fn restore_window_state(app: &tauri::AppHandle, window: &tauri::WebviewWindow) {
             let my0 = mp.y;
             let mx1 = mp.x + ms.width as i32;
             let my1 = mp.y + ms.height as i32;
-            // Require at least the window titlebar region to fall inside an active monitor
             st.x + 80 > mx0 && st.x < mx1 - 80 && st.y >= my0 - 20 && st.y < my1 - 60
         })
     } else {
@@ -92,6 +102,15 @@ fn persist_window_state(app: &tauri::AppHandle, window: &tauri::WebviewWindow) {
     }
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+fn show_main_window(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}
+
 #[tauri::command]
 fn save_backup_file(filename: String, content: String) -> Result<bool, String> {
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -102,9 +121,9 @@ fn save_backup_file(filename: String, content: String) -> Result<bool, String> {
             filename
         };
         let picked = rfd::FileDialog::new()
-            .set_title("Сохранить бэкап MyJournal")
+            .set_title("Сохранить файл MyJournal")
             .set_file_name(&clean_name)
-            .add_filter("JSON backup", &["json", "txt"])
+            .add_filter("Backup / Markdown", &["json", "md", "txt"])
             .save_file();
         if let Some(path) = picked {
             fs::write(path, content).map_err(|e| e.to_string())?;
@@ -130,6 +149,81 @@ fn toggle_fullscreen(window: tauri::WebviewWindow) -> Result<bool, String> {
     #[cfg(any(target_os = "android", target_os = "ios"))]
     {
         let _ = window;
+        Ok(false)
+    }
+}
+
+#[tauri::command]
+fn set_minimize_to_tray(enabled: bool) {
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        MINIMIZE_TO_TRAY.store(enabled, Ordering::Relaxed);
+    }
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    {
+        let _ = enabled;
+    }
+}
+
+#[tauri::command]
+fn set_tray_tooltip(app: tauri::AppHandle, text: String) {
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        if let Some(tray) = app.tray_by_id("main-tray") {
+            let label = if text.trim().is_empty() {
+                "MyJournal 2.0".to_string()
+            } else {
+                text
+            };
+            let _ = tray.set_tooltip(Some(label));
+        }
+    }
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    {
+        let _ = (app, text);
+    }
+}
+
+#[tauri::command]
+fn send_native_notification(title: String, body: String) -> Result<bool, String> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        use std::process::Command;
+
+        let ps_script = r#"
+$ErrorActionPreference = 'SilentlyContinue'
+[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null
+[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null
+$escTitle = [System.Security.SecurityElement]::Escape([string]$env:MJ_NOTIF_TITLE)
+$escBody = [System.Security.SecurityElement]::Escape([string]$env:MJ_NOTIF_BODY)
+$xmlStr = "<toast><visual><binding template='ToastGeneric'><text>$escTitle</text><text>$escBody</text></binding></visual></toast>"
+$xml = New-Object Windows.Data.Xml.Dom.XmlDocument
+$xml.LoadXml($xmlStr)
+$toast = [Windows.UI.Notifications.ToastNotification]::new($xml)
+$notifier = [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('com.myjournal.app')
+$notifier.Show($toast)
+"#;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        let _ = Command::new("powershell.exe")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-Command",
+                ps_script,
+            ])
+            .env("MJ_NOTIF_TITLE", &title)
+            .env("MJ_NOTIF_BODY", &body)
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        return Ok(true);
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (title, body);
         Ok(false)
     }
 }
@@ -206,7 +300,7 @@ async fn install_windows_update(
         });
 
         let client = reqwest::Client::builder()
-            .user_agent("MyJournal-Updater/1.1")
+            .user_agent("MyJournal-Updater/2.0")
             .connect_timeout(Duration::from_secs(20))
             .timeout(Duration::from_secs(300))
             .redirect(redirect_policy)
@@ -301,7 +395,6 @@ for ($i = 0; $i -lt 45; $i++) {
   Start-Sleep -Milliseconds 500
 }
 $backup = "$Target.old"
-$replaced = $false
 for ($i = 0; $i -lt 20; $i++) {
   try {
     if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -Force -ErrorAction SilentlyContinue }
@@ -309,7 +402,6 @@ for ($i = 0; $i -lt 20; $i++) {
     Copy-Item -LiteralPath $Source -Destination $Target -Force -ErrorAction Stop
     Remove-Item -LiteralPath $Source -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $backup -Force -ErrorAction SilentlyContinue
-    $replaced = $true
     break
   } catch {
     if ((-not (Test-Path -LiteralPath $Target)) -and (Test-Path -LiteralPath $backup)) {
@@ -349,6 +441,7 @@ Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
                 format!("Не удалось запустить установщик: {e}")
             })?;
 
+        QUITTING.store(true, Ordering::Relaxed);
         app.exit(0);
         Ok(())
     }
@@ -365,35 +458,81 @@ pub fn run() {
 
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-        if let Some(window) = app.get_webview_window("main") {
-            let _ = window.unminimize();
-            let _ = window.show();
-            let _ = window.set_focus();
-        }
+        show_main_window(app);
     }));
 
     builder
         .invoke_handler(tauri::generate_handler![
             save_backup_file,
             toggle_fullscreen,
+            set_minimize_to_tray,
+            set_tray_tooltip,
+            send_native_notification,
             install_windows_update
         ])
         .setup(|app| {
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
-            if let Some(window) = app.get_webview_window("main") {
-                restore_window_state(app.handle(), &window);
-                let app_handle = app.handle().clone();
-                let win_clone = window.clone();
-                window.on_window_event(move |event| {
-                    if matches!(
-                        event,
-                        WindowEvent::CloseRequested { .. }
-                            | WindowEvent::Resized(_)
-                            | WindowEvent::Moved(_)
-                    ) {
-                        persist_window_state(&app_handle, &win_clone);
-                    }
-                });
+            {
+                // Build system tray icon + context menu
+                let open_item = MenuItem::with_id(app, "open", "Открыть MyJournal", true, None::<&str>)?;
+                let focus_item = MenuItem::with_id(app, "focus", "Перейти в Фокус", true, None::<&str>)?;
+                let quit_item = MenuItem::with_id(app, "quit", "Выход", true, None::<&str>)?;
+                let menu = Menu::with_items(app, &[&open_item, &focus_item, &quit_item])?;
+
+                let mut tray_builder = TrayIconBuilder::with_id("main-tray")
+                    .tooltip("MyJournal 2.0")
+                    .menu(&menu)
+                    .show_menu_on_left_click(false)
+                    .on_menu_event(|app_handle, event| match event.id.as_ref() {
+                        "open" => show_main_window(app_handle),
+                        "focus" => {
+                            show_main_window(app_handle);
+                            if let Some(w) = app_handle.get_webview_window("main") {
+                                let _ = w.eval("window.__mjOpenFocusTab && window.__mjOpenFocusTab();");
+                            }
+                        }
+                        "quit" => {
+                            QUITTING.store(true, Ordering::Relaxed);
+                            app_handle.exit(0);
+                        }
+                        _ => {}
+                    })
+                    .on_tray_icon_event(|tray, event| {
+                        if let TrayIconEvent::Click {
+                            button: MouseButton::Left,
+                            button_state: MouseButtonState::Up,
+                            ..
+                        } = event
+                        {
+                            show_main_window(tray.app_handle());
+                        }
+                    });
+
+                if let Some(icon) = app.default_window_icon().cloned() {
+                    tray_builder = tray_builder.icon(icon);
+                }
+                let _ = tray_builder.build(app);
+
+                if let Some(window) = app.get_webview_window("main") {
+                    restore_window_state(app.handle(), &window);
+                    let app_handle = app.handle().clone();
+                    let win_clone = window.clone();
+                    window.on_window_event(move |event| match event {
+                        WindowEvent::CloseRequested { api, .. } => {
+                            persist_window_state(&app_handle, &win_clone);
+                            if !QUITTING.load(Ordering::Relaxed)
+                                && MINIMIZE_TO_TRAY.load(Ordering::Relaxed)
+                            {
+                                api.prevent_close();
+                                let _ = win_clone.hide();
+                            }
+                        }
+                        WindowEvent::Resized(_) | WindowEvent::Moved(_) => {
+                            persist_window_state(&app_handle, &win_clone);
+                        }
+                        _ => {}
+                    });
+                }
             }
             let _ = app;
             Ok(())

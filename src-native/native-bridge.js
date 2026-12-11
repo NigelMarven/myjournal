@@ -144,6 +144,12 @@
   }
 
   window.__myjournalHandleBack = function () {
+    // 0. Allow v2 React app to handle modals / overlays / tab navigation directly
+    if (typeof window.__mjAppHandleBack === 'function' && window.__mjAppHandleBack()) {
+      lastBackAt = 0;
+      return true;
+    }
+
     // 1. Close topmost modal if open (app.js listens for Escape on .modal-bg)
     var modals = document.querySelectorAll('.modal-bg');
     if (modals.length > 0) {
@@ -190,4 +196,78 @@
       }
     });
   }
+
+  // 7. Native 60 FPS Android Gyroscope receiver -> forwards to HoloStage callback
+  window.__myjournalGyro = function (rollDeg, pitchDeg) {
+    if (typeof window.__mjOnNativeGyro === 'function') {
+      try {
+        window.__mjOnNativeGyro(rollDeg, pitchDeg);
+      } catch (e) {}
+    }
+  };
+
+  // 8. Unified Native API surface (Notifications, Windows Tray, Platform Info)
+  var isWindows = isTauri && !isAndroid;
+  window.__mjNative = {
+    isTauri: isTauri,
+    isAndroid: isAndroid,
+    isWindows: isWindows,
+    requestNotifyPermission: function () {
+      if (android && typeof android.requestNotificationPermission === 'function') {
+        try {
+          return Promise.resolve(!!android.requestNotificationPermission());
+        } catch (e) {
+          return Promise.resolve(false);
+        }
+      }
+      if (isWindows) {
+        return Promise.resolve(true);
+      }
+      if (typeof Notification !== 'undefined' && typeof Notification.requestPermission === 'function') {
+        if (Notification.permission === 'granted') return Promise.resolve(true);
+        if (Notification.permission === 'denied') return Promise.resolve(false);
+        return Notification.requestPermission()
+          .then(function (p) { return p === 'granted'; })
+          .catch(function () { return false; });
+      }
+      return Promise.resolve(false);
+    },
+    notify: function (title, body) {
+      var t = String(title || 'MyJournal');
+      var b = String(body || '');
+      if (android && typeof android.showNotification === 'function') {
+        try {
+          return Promise.resolve(!!android.showNotification(t, b));
+        } catch (e) {
+          return Promise.resolve(false);
+        }
+      }
+      if (isWindows && invoke) {
+        return invoke('send_native_notification', { title: t, body: b })
+          .then(function (ok) { return !!ok; })
+          .catch(function () { return false; });
+      }
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        try {
+          new Notification(t, { body: b });
+          return Promise.resolve(true);
+        } catch (e) {
+          return Promise.resolve(false);
+        }
+      }
+      return Promise.resolve(false);
+    },
+    setTrayTooltip: function (text) {
+      if (isWindows && invoke) {
+        return invoke('set_tray_tooltip', { text: String(text || 'MyJournal 2.0') }).catch(function () {});
+      }
+      return Promise.resolve();
+    },
+    setMinimizeToTray: function (enabled) {
+      if (isWindows && invoke) {
+        return invoke('set_minimize_to_tray', { enabled: !!enabled }).catch(function () {});
+      }
+      return Promise.resolve();
+    }
+  };
 })();

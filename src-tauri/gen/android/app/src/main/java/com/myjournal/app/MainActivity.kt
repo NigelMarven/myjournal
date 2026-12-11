@@ -1,7 +1,18 @@
 package com.myjournal.app
 
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -13,6 +24,8 @@ import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -21,11 +34,20 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.Locale
+import kotlin.math.atan2
+import kotlin.math.sqrt
 import org.json.JSONObject
 
-class MainActivity : TauriActivity() {
+class MainActivity : TauriActivity(), SensorEventListener {
   private var currentWebView: WebView? = null
   @Volatile private var pendingApkFile: File? = null
+  private var sensorManager: SensorManager? = null
+  private var tiltSensor: Sensor? = null
+  private var lastGyroEmitMs: Long = 0L
+  private val rotMatrix = FloatArray(9)
+  private val orientAngles = FloatArray(3)
+  private var notifIdCounter: Int = 1000
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge(
@@ -50,6 +72,13 @@ class MainActivity : TauriActivity() {
     }
     ViewCompat.requestApplyInsets(contentView)
 
+    ensureNotificationChannel()
+    val sm = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+    sensorManager = sm
+    tiltSensor = sm?.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
+      ?: sm?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+      ?: sm?.getDefaultSensor(Sensor.TYPE_GRAVITY)
+
     onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
       override fun handleOnBackPressed() {
         val wv = currentWebView
@@ -68,12 +97,71 @@ class MainActivity : TauriActivity() {
 
   override fun onResume() {
     super.onResume()
+    tiltSensor?.let { s ->
+      sensorManager?.registerListener(this, s, SensorManager.SENSOR_DELAY_GAME)
+    }
     val apk = pendingApkFile
     if (apk != null && apk.exists()) {
       if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()) {
         pendingApkFile = null
         launchApkInstaller(apk)
       }
+    }
+  }
+
+  override fun onPause() {
+    super.onPause()
+    sensorManager?.unregisterListener(this)
+  }
+
+  override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+    // no-op
+  }
+
+  override fun onSensorChanged(event: SensorEvent?) {
+    val ev = event ?: return
+    val wv = currentWebView ?: return
+    val now = System.currentTimeMillis()
+    if (now - lastGyroEmitMs < 16L) return
+    lastGyroEmitMs = now
+
+    val rollDeg: Float
+    val pitchDeg: Float
+    if (ev.sensor.type == Sensor.TYPE_GRAVITY && ev.values.size >= 3) {
+      val gx = ev.values[0]
+      val gy = ev.values[1]
+      val gz = ev.values[2]
+      rollDeg = Math.toDegrees(atan2(-gx.toDouble(), gz.toDouble())).toFloat()
+      pitchDeg = Math.toDegrees(atan2(gy.toDouble(), sqrt((gx * gx + gz * gz).toDouble()))).toFloat()
+    } else if (ev.values.size >= 3) {
+      SensorManager.getRotationMatrixFromVector(rotMatrix, ev.values)
+      SensorManager.getOrientation(rotMatrix, orientAngles)
+      pitchDeg = Math.toDegrees(orientAngles[1].toDouble()).toFloat()
+      rollDeg = Math.toDegrees(orientAngles[2].toDouble()).toFloat()
+    } else {
+      return
+    }
+
+    val js = String.format(
+      Locale.US,
+      "window.__myjournalGyro && window.__myjournalGyro(%.2f, %.2f);",
+      rollDeg,
+      pitchDeg
+    )
+    wv.post { wv.evaluateJavascript(js, null) }
+  }
+
+  private fun ensureNotificationChannel() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+      val ch = NotificationChannel(
+        "myjournal_alerts",
+        "MyJournal Напоминания",
+        NotificationManager.IMPORTANCE_HIGH
+      ).apply {
+        description = "Уведомления фокус-таймера, вечерней оценки и дедлайнов"
+      }
+      nm.createNotificationChannel(ch)
     }
   }
 
@@ -299,6 +387,70 @@ class MainActivity : TauriActivity() {
     @JavascriptInterface
     fun moveToBackground() {
       runOnUiThread { moveTaskToBack(true) }
+    }
+
+    @JavascriptInterface
+    fun requestNotificationPermission(): Boolean {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val granted = ContextCompat.checkSelfPermission(
+          this@MainActivity,
+          Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+          runOnUiThread {
+            ActivityCompat.requestPermissions(
+              this@MainActivity,
+              arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+              2077
+            )
+          }
+          return false
+        }
+      }
+      return true
+    }
+
+    @JavascriptInterface
+    fun showNotification(title: String, body: String): Boolean {
+      return try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+          val granted = ContextCompat.checkSelfPermission(
+            this@MainActivity,
+            Manifest.permission.POST_NOTIFICATIONS
+          ) == PackageManager.PERMISSION_GRANTED
+          if (!granted) return false
+        }
+        ensureNotificationChannel()
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return false
+        val openIntent = Intent(this@MainActivity, MainActivity::class.java).apply {
+          flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val piFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        } else {
+          PendingIntent.FLAG_UPDATE_CURRENT
+        }
+        val pi = PendingIntent.getActivity(this@MainActivity, 0, openIntent, piFlags)
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+          Notification.Builder(this@MainActivity, "myjournal_alerts")
+        } else {
+          @Suppress("DEPRECATION")
+          Notification.Builder(this@MainActivity)
+        }
+        val notif = builder
+          .setSmallIcon(android.R.drawable.ic_dialog_info)
+          .setContentTitle(title.ifBlank { "MyJournal" })
+          .setContentText(body)
+          .setStyle(Notification.BigTextStyle().bigText(body))
+          .setAutoCancel(true)
+          .setContentIntent(pi)
+          .build()
+        notifIdCounter += 1
+        nm.notify(notifIdCounter, notif)
+        true
+      } catch (_: Throwable) {
+        false
+      }
     }
   }
 }

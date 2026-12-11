@@ -281,9 +281,9 @@
     return Math.round(bytes / 1024) + ' КБ';
   }
 
-  // Silent auto-check on launch if repo is configured
+  // Silent auto-check on launch for native Windows/Android builds if repo is configured
   setTimeout(function () {
-    if (state.repo && navigator.onLine !== false && state.status === 'idle') {
+    if (state.platform !== 'web' && state.repo && navigator.onLine !== false && state.status === 'idle') {
       checkForUpdate(state.repo).catch(function () {});
     }
   }, 4500);

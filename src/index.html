@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#020203" />
+  <meta name="description" content="MyJournal 2.0 — Личная ОС: задачи, фокус, привычки, дневник и аналитика" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MyJournal" />
+  <title>MyJournal</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link id="cj-fonts" rel="stylesheet" href="fonts/fonts.css" />
+  <script>
+    window.MJ_APP_VERSION = '__MJ_VERSION__';
+    window.CJ_BUILD = '__MJ_BUILD__';
+  </script>
+  <style>
+    :root { color-scheme: dark; }
+    html {
+      box-sizing: border-box;
+      height: 100%;
+      padding-block: var(--native-inset-top, env(safe-area-inset-top, 0px)) var(--native-inset-bottom, env(safe-area-inset-bottom, 0px));
+    }
+    html, body, #root { margin: 0; height: 100%; background: #020203; overscroll-behavior: none; overflow: hidden; }
+    #boot { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; color: #F3F3F5; font-family: 'Bahnschrift', 'Inter', system-ui, sans-serif; }
+    #boot b { font-size: 20px; font-weight: 600; letter-spacing: .24em; text-transform: uppercase; }
+    #boot i { display: block; position: relative; width: 140px; height: 2px; background: rgba(255,255,255,.14); overflow: hidden; }
+    #boot i::after { content: ''; position: absolute; inset: 0; width: 44%; background: #FF8200; box-shadow: 0 0 12px #FF8200; animation: mjboot 1s cubic-bezier(.4,0,.2,1) infinite; }
+    @keyframes mjboot { from { transform: translateX(-110%); } to { transform: translateX(240%); } }
+  </style>
+  <script defer src="native-bridge.js"></script>
+  <script defer src="supabase-sync.js"></script>
+  <script defer src="app-updater.js"></script>
+</head>
+<body>
+  <div id="root"><div id="boot"><b>MYJOURNAL</b><i></i></div></div>
+  <script type="module" src="/main.tsx"></script>
+</body>
+</html>
